@@ -6,7 +6,7 @@
 
 class LavaPit : public Obstacle {
  private:
-  sf::Texture localTexture; // Texture specific to the LavaPit
+  static sf::Texture& getSharedTexture();
 
  public:
   // Constructor for the class with position and size

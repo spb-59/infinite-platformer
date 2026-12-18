@@ -2,6 +2,7 @@
 #define GENERATION_HPP
 
 #include <SFML/Graphics.hpp>
+#include <random>
 #include <vector>
 
 #include "Object.hpp"
@@ -9,6 +10,7 @@
 class Generation {
  private:
   std::vector<double> probabilities;
+  std::mt19937 rng;
   int event = 0;
   int event2 = 0;
   bool changed = true;
@@ -20,10 +22,13 @@ class Generation {
   int platformCounter = 0;
   int lavaCounter = 0;
   int spikeCounter = 0;
-  int rockCounter=0;
+  int rockCounter = 0;
 
  public:
   Generation();
+
+  void reset();
+  void clearTerrain(std::vector<Object *> &boxes);
 
   void makeTerrain(std::vector<Object *> &boxes, sf::Vector2f center);
   void makeInfinite(std::vector<Object *> &boxes, sf::Vector2f center);

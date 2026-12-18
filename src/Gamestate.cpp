@@ -8,10 +8,8 @@
 #include <vector>
 
 // Constructor for the Gamestate class.
-Gamestate::Gamestate() {
-  // Initialize the current state to MENU.
-  currentState = MENU;
-}
+Gamestate::Gamestate()
+    : currentState(MENU), currentScore(0), highestScore(0), startTime(0) {}
 
 // Set the current state to a new state.
 void Gamestate::setState(state newState) { currentState = newState; }
@@ -21,8 +19,11 @@ Gamestate::state Gamestate::getState() const { return currentState; }
 
 // Calculate the player's score based on elapsed time and update high scores.
 void Gamestate::calculateScore(double time) {
+  if (time < 0.0) {
+    time = 0.0;
+  }
   // Update the score based on points earned per second.
-  currentScore = pointsPerSecond * time;
+  currentScore = static_cast<int>(pointsPerSecond * time);
 
   // Append the score to a text file.
   std::ofstream outputFile(
@@ -37,17 +38,19 @@ void Gamestate::calculateScore(double time) {
   // Read and display all scores from the file and find the highest score.
   std::ifstream inputFile("score.txt");
   if (inputFile.is_open()) {
-    highestScore = 0.0;
+    highestScore = 0;
     std::string line;
-    std::vector<double> allScores;
 
     while (std::getline(inputFile, line)) {
-      if (line.find("Score:") != std::string::npos) {
-        double score = std::stod(line.substr(line.find("Score:") + 6));
-        allScores.push_back(score);
-
-        if (score > highestScore) {
-          highestScore = score;
+      auto pos = line.find("Score:");
+      if (pos != std::string::npos) {
+        try {
+          int parsedScore = static_cast<int>(std::stod(line.substr(pos + 6)));
+          if (parsedScore > highestScore) {
+            highestScore = parsedScore;
+          }
+        } catch (const std::exception&) {
+          // Skip malformed score entries
         }
       }
     }

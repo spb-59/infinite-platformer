@@ -19,6 +19,9 @@ Object::Object(float x_cord, float y_cord, sf::Vector2f size)
 // and size
 Object::Object() : Object(1.0f, 1.0f, sf::Vector2f(1.0, 1.0)) {}
 
+// Method to get the position of the object
+sf::Vector2f Object::get_position() { return obj.getPosition(); }
+
 // Method to get the size of the object
 sf::Vector2f Object::get_size() { return obj.getScale(); }
 
@@ -43,6 +46,9 @@ void Object::move_position(float x_cord, float y_cord) {
 
 // Method to get the hitbox of the object
 sf::FloatRect Object::getHitBox() { return obj.getGlobalBounds(); }
+
+// Default per-frame update hook (no-op for static objects)
+void Object::update(float /*dt*/, float /*playerX*/) {}
 
 // Method to render the object on an SFML window
 void Object::render(sf::RenderWindow* window) { window->draw(obj); }

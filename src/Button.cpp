@@ -1,20 +1,27 @@
 // Include necessary libraries and headers.
+#include "../include/Button.hpp"
+
 #include <SFML/Graphics.hpp>
 #include <iostream>
 
-#include "../include/Menu.hpp"
+sf::Font& Button::getSharedFont() {
+  static sf::Font sharedFont;
+  static bool loaded = false;
+  if (!loaded) {
+    loaded = true;
+    if (!sharedFont.loadFromFile("./resources/yoster.ttf")) {
+      std::cerr << "Error loading font 'yoster.ttf'" << std::endl;
+    }
+  }
+  return sharedFont;
+}
 
 // Define the constructor for the Button class.
 Button::Button() {
-  // Load the 'yoster.ttf' font file for text rendering.
-  if (!font.loadFromFile("./resources/yoster.ttf")) {
-    std::cout << "Error loading font 'yoster.ttf'" << std::endl;
-  }
-
   // Set the character size, fill color, and default text for the button.
   text.setCharacterSize(30);
   text.setFillColor(sf::Color::White);
-  text.setFont(font);
+  text.setFont(getSharedFont());
   text.setString("Default");
 
   // Calculate the position of the text based on its size.
@@ -24,15 +31,10 @@ Button::Button() {
 
 // Define an overloaded constructor for the Button class.
 Button::Button(std::string name, int size, int numOptions) {
-  // Load the 'yoster.ttf' font file for text rendering.
-  if (!font.loadFromFile("./resources/yoster.ttf")) {
-    std::cout << "Error loading font 'yoster.ttf'" << std::endl;
-  }
-
   // Set the character size, fill color, and text for the button.
   text.setCharacterSize(size);
   text.setFillColor(sf::Color::White);
-  text.setFont(font);
+  text.setFont(getSharedFont());
   text.setString(name);
 
   // Calculate the position of the text based on its size and the number of
@@ -50,7 +52,7 @@ void Button::setFillColor(sf::Color new_colour) {
 }
 
 // Define a function to set the font for the button text.
-void Button::setFont() { text.setFont(font); }
+void Button::setFont() { text.setFont(getSharedFont()); }
 
 // Define a function to set the character size for the button text.
 void Button::setSize(const int size) { text.setCharacterSize(size); }
@@ -60,19 +62,12 @@ void Button::setName(std::string name) { text.setString(name); }
 
 // Define a function to check if the mouse cursor is over the button.
 bool Button::mouseIsOver(sf::RenderWindow& window) {
-  // Get the current mouse position on the window.
+  // Get the current mouse position mapped to view coordinates.
   sf::Vector2i mouse_pos1 = sf::Mouse::getPosition(window);
-
-  // Convert mouse position to a float vector for comparison.
-  sf::Vector2f mouse_pos =
-      sf::Vector2f(mouse_pos1.x * 1.0f, mouse_pos1.y * 1.0f);
+  sf::Vector2f mouse_pos = window.mapPixelToCoords(mouse_pos1);
 
   // Check if the mouse position is within the bounds of the button's text.
-  if (text.getGlobalBounds().contains(mouse_pos)) {
-    return true;  // Mouse is over the button.
-  } else {
-    return false;  // Mouse is not over the button.
-  }
+  return text.getGlobalBounds().contains(mouse_pos);
 }
 
 // Define a function to get the button text for rendering.

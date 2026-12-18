@@ -1,6 +1,8 @@
 #ifndef COLLISION_H
 #define COLLISION_H
 
+#include <vector>
+
 #include "./LavaWall.hpp"
 #include "./Object.hpp"
 #include "./Physics.hpp"
@@ -9,6 +11,7 @@
 class Collision {
  private:
   bool deadlyCollision = false;
+  bool deadlyCollisionWall = false;
 
  public:
   // Default constructor
@@ -16,6 +19,9 @@ class Collision {
 
   // Detect collisions between the player and a collection of objects (boxes)
   bool detect_collision(std::vector<Object *> &boxes, Player &player);
+
+  // Move player using axis-separated collision resolution
+  bool resolve_movement(std::vector<Object *> &boxes, Player &player, float dt);
 
   // Detect collisions between the player and a specific LavaWall
   bool detect_wall_collision(LavaWall &wall, Player &player);

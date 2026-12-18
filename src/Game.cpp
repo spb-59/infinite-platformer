@@ -2,12 +2,13 @@
 #include "../include/Game.hpp"
 
 #include <SFML/Graphics.hpp>
+#include <algorithm>
 #include <chrono>
 #include <iostream>
-#include <thread>
 #include <vector>
 
 #include "../include/Animation.hpp"
+#include "../include/Button.hpp"
 #include "../include/Colision.hpp"
 #include "../include/Entity.hpp"
 #include "../include/Gamestate.hpp"
@@ -19,18 +20,25 @@
 #include "../include/Player.hpp"
 
 // Constructor for the Game class.
-Game::Game(int x_dimension, int y_dimension, const std::string title) {
+Game::Game(int x_dimension, int y_dimension, const std::string title)
+    : x_dimension(x_dimension), y_dimension(y_dimension), title(title) {
   // Create a game window with the specified dimensions and title.
   Window =
-      new sf::RenderWindow(sf::VideoMode(x_dimension, y_dimension), "Game");
-  std::cout << "Init Complete";
+      new sf::RenderWindow(sf::VideoMode(x_dimension, y_dimension), title);
+  Window->setFramerateLimit(60);
 }
+
+int Game::get_x_dimension() const { return x_dimension; }
+
+int Game::get_y_dimension() const { return y_dimension; }
+
+std::string Game::get_title() const { return title; }
 
 // Run the game loop.
 void Game::run() {
   // Create instances of various game components.
   Generation Gen;
-  Physics phy(0.3f);
+  Physics phy(1500.0f);
   Collision col;
   Gamestate score;
   auto startTime = std::chrono::high_resolution_clock::now();
@@ -38,142 +46,212 @@ void Game::run() {
   bool game = false;
 
   // Create game objects and perform initial setup.
-  LavaWall w1(-970.0f, 0.0f, sf::Vector2f(20.0f, 20.0f),
-              sf::Vector2f(3.0f, 0.0f));
-  Player pl1(100.0f, 250.0f, sf::Vector2f(0.8f, 0.8f));
+  LavaWall w1(-960.0f, 0.0f, sf::Vector2f(20.0f, 20.0f),
+              sf::Vector2f(180.0f, 0.0f));
+  Player pl1(200.0f, 380.0f, sf::Vector2f(0.8f, 0.8f));
   sf::View view(sf::FloatRect(0, 0, Window->getSize().x, Window->getSize().y));
   sf::Vector2f originalCenter = view.getCenter();
-  std::vector<Object*> blocks(30, nullptr);
+  std::vector<Object*> blocks;
   Menu menu(Window);
 
-  while (Window->isOpen()) {
-    sf::Event event;
+  // Preload static screen and HUD assets once.
+  sf::Texture howToPlayTex;
+  if (!howToPlayTex.loadFromFile("./resources/howToBackground.png")) {
+    std::cerr << "Error loading HOWTO texture" << std::endl;
+  }
+  sf::Sprite howToPlay(howToPlayTex);
+  howToPlay.setPosition(sf::Vector2f(0.0f, 0.0f));
 
-    // Poll events.
+  sf::Texture bgTex;
+  if (!bgTex.loadFromFile("./resources/background.png")) {
+    std::cerr << "Error loading gameplay background texture" << std::endl;
+  } else {
+    bgTex.setRepeated(true);
+  }
+  sf::Sprite bgSprite(bgTex);
+  bgSprite.setColor(sf::Color(150, 150, 150));
+
+  sf::Font hudFont;
+  if (!hudFont.loadFromFile("./resources/yoster.ttf")) {
+    std::cerr << "Error loading HUD font yoster" << std::endl;
+  }
+  sf::Text scoreHud;
+  scoreHud.setFont(hudFont);
+  scoreHud.setCharacterSize(24);
+  scoreHud.setFillColor(sf::Color::White);
+  scoreHud.setOutlineColor(sf::Color::Black);
+  scoreHud.setOutlineThickness(2.0f);
+  scoreHud.setPosition(sf::Vector2f(20.0f, 16.0f));
+
+  Button backButton;
+  backButton.setName("Back");
+  backButton.setFont();
+  backButton.setSize(26);
+  backButton.setFillColor(sf::Color::White);
+  backButton.setPosition(sf::Vector2f(30.0f, 20.0f));
+
+  sf::Clock frameClock;
+
+  auto startNewRun = [&]() {
+    Gen.clearTerrain(blocks);
+    Gen.reset();
+    blocks.assign(30, nullptr);
+    Gen.makeTerrain(blocks, sf::Vector2f(0.0f, 0.0f));
+    pl1.reset(200.0f, 380.0f);
+    w1.set_position(-960.0f, 0.0f);
+    col.set_not_deadly_collision();
+    view.setCenter(originalCenter);
+    Window->setView(view);
+    startTime = std::chrono::high_resolution_clock::now();
+    frameClock.restart();
+  };
+
+  while (Window->isOpen()) {
+    float dt = std::min(frameClock.restart().asSeconds(), 0.05f);
+
+    sf::Event event;
     while (Window->pollEvent(event)) {
       if (event.type == sf::Event::Closed) {
         Window->close();
+      } else if (game) {
+        pl1.handleEvent(event);
+      } else if (inMenu && menu.getMenuState() == MenuState::HOW_TO_PLAY) {
+        if (event.type == sf::Event::KeyPressed) {
+          if (event.key.code == sf::Keyboard::BackSpace) {
+            menu.setMenuState(PLAY);
+          } else if (event.key.code == sf::Keyboard::Escape) {
+            menu.setMenuState(QUIT);
+            Window->close();
+          } else if (event.key.code == sf::Keyboard::M) {
+            menu.openMenu();
+          }
+        } else if (event.type == sf::Event::MouseButtonPressed &&
+                   event.mouseButton.button == sf::Mouse::Left) {
+          if (backButton.mouseIsOver(*Window)) {
+            menu.openMenu();
+          }
+        }
       }
     }
 
-    Window->clear();
+    if (!Window->isOpen()) {
+      break;
+    }
 
     if (inMenu) {
-      // Handle the menu.
-      Window->clear();
-      menu.run();
+      if (menu.isRunning()) {
+        menu.run();
+      }
+
+      if (!Window->isOpen()) {
+        break;
+      }
 
       if (menu.getMenuState() == MenuState::PLAY) {
         inMenu = false;
         game = true;
-
-        // Initialize game state.
-        blocks.resize(30);
-        Gen.makeTerrain(blocks, sf::Vector2f(0.0f, 0.0f));
-        pl1.set_position(100.0f, 250.0f);
-        view.setCenter(originalCenter);
-        std::this_thread::sleep_for(std::chrono::seconds(1));
-        std::cout << "Done waiting!" << std::endl;
-
+        startNewRun();
       } else if (menu.getMenuState() == MenuState::HOW_TO_PLAY) {
-        std::cout << "Menu state has been chosen - game run function"
-                  << std::endl;
-        std::cout << "HOW TO PLAY chosen" << std::endl;
-        // Handle "How to play" menu state
-        sf::Sprite howToPlay;
-        sf::Texture howToPlay_tex;
-
-        // error handling
-        if (!howToPlay_tex.loadFromFile("./resources/howToBackground.png")) {
-          std::cout << "Error loading HOWTO texture" << std::endl;
-        }
-
-        howToPlay.setPosition(sf::Vector2f(0, 0));
-        howToPlay.setTexture(howToPlay_tex);
+        Window->clear();
+        Window->setView(Window->getDefaultView());
         Window->draw(howToPlay);
-
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::BackSpace)) {
-          std::cout << "backspace pressed from HOWTOPLAY" << std::endl;
-          menu.setMenuState(PLAY);
-          Window->clear();
+        if (backButton.mouseIsOver(*Window)) {
+          backButton.setFillColor(sf::Color::Cyan);
+        } else {
+          backButton.setFillColor(sf::Color::White);
         }
-
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Escape)) {
-          std::cout << "escape pressed from HOWTO" << std::endl;
-          menu.setMenuState(QUIT);
-          Window->close();
-        }
-
+        Window->draw(backButton.getButton());
+        Window->display();
       } else if (menu.getMenuState() == MenuState::QUIT) {
         Window->close();
       }
     }
 
     if (game) {
-      sf::Vector2f cameraPosition;
+      pl1.updateMovement(dt);
+      phy.addGravity(pl1, dt);
+      col.resolve_movement(blocks, pl1, dt);
+      w1.wallMovement(dt);
 
-      // Handle the game logic.
-      pl1.movement(event);
-      w1.wallMovement();
-      phy.addGravity(pl1);
-      col.detect_collision(blocks, pl1);
-      col.detect_wall_collision(w1, pl1);
+      // Update dynamic objects (e.g., falling rocks) outside render().
+      for (Object*& p : blocks) {
+        if (p != nullptr) {
+          p->update(dt, pl1.get_x_cord());
+        }
+      }
 
-      // Update the view's center to follow the player.
-      cameraPosition = view.getCenter();
-      cameraPosition.x += 0.1f;
+      // Smoothly advance and follow the player with the camera.
+      sf::Vector2f cameraPosition = view.getCenter();
+      cameraPosition.x = std::max(cameraPosition.x + 160.0f * dt,
+                                  pl1.get_x_cord() + 180.0f);
+      view.setCenter(cameraPosition);
+
+      // Keep the chasing LavaWall within view on the left edge.
+      float wallRight = w1.get_x_cord() + w1.getHitBox().width;
+      float minWallRight = view.getCenter().x - 600.0f;
+      if (wallRight < minWallRight) {
+        w1.set_position(minWallRight - w1.getHitBox().width, 0.0f);
+      }
 
       Gen.optimize(blocks, view.getCenter());
       Gen.makeInfinite(blocks, view.getCenter());
 
-      view.setCenter(cameraPosition);
+      Window->clear();
       Window->setView(view);
+
+      // Tile gameplay background seamlessly across the visible view.
+      sf::Vector2f viewTopLeft(
+          view.getCenter().x - view.getSize().x * 0.5f,
+          view.getCenter().y - view.getSize().y * 0.5f);
+      bgSprite.setTextureRect(sf::IntRect(
+          static_cast<int>(viewTopLeft.x), static_cast<int>(viewTopLeft.y),
+          static_cast<int>(view.getSize().x),
+          static_cast<int>(view.getSize().y)));
+      bgSprite.setPosition(viewTopLeft);
+      Window->draw(bgSprite);
 
       // Render the game objects.
       for (Object*& p : blocks) {
-        if (p) {
+        if (p != nullptr) {
           p->render(Window);
-        } else {
-          std::cout << "Error ";
         }
       }
 
       pl1.render(Window);
       w1.render(Window);
-    }
 
-    // Set the view and display the window.
-    Window->setView(view);
-    Window->display();
-
-    if (col.get_deadlyCollision() || col.detect_wall_collision(w1, pl1)||pl1.detectOffStage(view.getCenter())) {
-      col.set_not_deadly_collision();
-      std::cout << std::endl << col.get_deadlyCollision() << std::endl;
-      std::cout << col.detect_wall_collision(w1, pl1) << std::endl;
-
-     
-      game = false;
-      inMenu = true;
-      blocks.resize(30);
-      Gen.makeTerrain(blocks, sf::Vector2f(0.0f, 0.0f));
-      pl1.set_position(150.0f, 100.0f);
-      w1.set_position(-950.0f, 100.0f);
-      view.setCenter(originalCenter);
+      // Render live score HUD in screen coordinates.
+      auto now = std::chrono::high_resolution_clock::now();
+      std::chrono::duration<double> runElapsed = now - startTime;
+      int liveScore = static_cast<int>(runElapsed.count() * 10.0);
+      scoreHud.setString("Score: " + std::to_string(liveScore));
+      Window->setView(Window->getDefaultView());
+      Window->draw(scoreHud);
       Window->setView(view);
-      menu.setIsGameOver();
-      auto endTime = std::chrono::high_resolution_clock::now();
 
-      // Calculate the elapsed time in seconds.
-      std::chrono::duration<double> elapsedSeconds = endTime - startTime;
+      Window->display();
 
-      // Convert the elapsed time to seconds and display it.
-      double elapsedSecondsDouble = elapsedSeconds.count();
-      score.calculateScore(elapsedSecondsDouble);
-      menu.setCurrentScore(score.getCurrentScore());
-      menu.setHighestScore(score.getHighScore());
-      std::cout << "stop playing" << std::endl;
+      bool wallHit = col.detect_wall_collision(w1, pl1);
+      if (col.get_deadlyCollision() || wallHit ||
+          pl1.detectOffStage(view.getCenter())) {
+        col.set_not_deadly_collision();
+
+        game = false;
+        inMenu = true;
+        view.setCenter(originalCenter);
+        Window->setView(view);
+
+        auto endTime = std::chrono::high_resolution_clock::now();
+        std::chrono::duration<double> elapsedSeconds = endTime - startTime;
+        score.calculateScore(elapsedSeconds.count());
+        menu.setCurrentScore(score.getCurrentScore());
+        menu.setHighestScore(score.getHighScore());
+        menu.setIsGameOver();
+      }
     }
   }
+
+  Gen.clearTerrain(blocks);
 }
 
 // Destructor for the Game class.

@@ -1,15 +1,25 @@
 // Include the header file for the LavaPit class.
 #include "../include/LavaPit.hpp"
 
+sf::Texture& LavaPit::getSharedTexture() {
+  static sf::Texture texture;
+  static bool loaded = false;
+  if (!loaded) {
+    loaded = true;
+    if (!texture.loadFromFile("./resources/lavaPit.png")) {
+      std::cerr << "Error loading ./resources/lavaPit.png" << std::endl;
+    }
+  }
+  return texture;
+}
+
 // Constructor for the LavaPit class with parameters.
 LavaPit::LavaPit(float x_cord, float y_cord, sf::Vector2f size)
     : Obstacle(x_cord, y_cord, size) {
-  // Load the texture for the lava pit.
-  localTexture.loadFromFile("./resources/lavaPit.png");
   // Set the obstacle as deadly.
   isDeadly = true;
   // Set the texture for the lava pit object.
-  obj.setTexture(localTexture);
+  obj.setTexture(getSharedTexture());
 }
 
 // Default constructor for the LavaPit class.

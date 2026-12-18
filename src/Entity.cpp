@@ -5,63 +5,74 @@
 
 #include "../include/Physics.hpp"
 
-void Entity::set_landed(bool landed) { this->landed = landed; };
+void Entity::set_landed(bool landed) { this->landed = landed; }
+
+bool Entity::get_landed() const { return landed; }
+
+bool Entity::get_can_jump() const { return can_jump; }
 
 Entity::Entity(float x_cord, float y_cord, sf::Vector2f size)
     : Object(x_cord, y_cord, size) {
-  speed = sf::Vector2f(0.15f, 0.0f);
+  speed = sf::Vector2f(0.0f, 0.0f);
+  can_jump = true;
+  landed = false;
+  canMove = true;
+}
+
+void Entity::reset(float x_cord, float y_cord) {
+  obj.setPosition(x_cord, y_cord);
+  speed = sf::Vector2f(0.0f, 0.0f);
+  landed = false;
   can_jump = true;
 }
 
-void Entity::movement(sf::Event event) {
-  // std::cout << x_cord_ << " ";
-
+void Entity::handleEvent(const sf::Event& event) {
   switch (event.type) {
     case sf::Event::KeyPressed:
-      // Handle specific key events for movement
-      switch (event.key.code) {
-        case sf::Keyboard::Up:
-          if (can_jump && landed) {
-            landed = false;
-            can_jump = false;
-            speed.y = -200.0f;
-          }
-          break;
-    
-        case sf::Keyboard::Left:
-          speed.x = -0.30f;
-          break;
-        case sf::Keyboard::Right:
-          speed.x = 0.60f;
-          break;
-        default:
-          break;
+      if (event.key.code == sf::Keyboard::Up ||
+          event.key.code == sf::Keyboard::W ||
+          event.key.code == sf::Keyboard::Space) {
+        if (can_jump && landed) {
+          landed = false;
+          can_jump = false;
+          speed.y = -620.0f;
+        }
       }
       break;
     case sf::Event::KeyReleased:
-      // Stop movement when the key is released
-
-      switch (event.key.code) {
-        case sf::Keyboard::Up:
-          can_jump = true;
-          speed.y -= 0.0f;
-          break;
-        case sf::Keyboard::Left:
-          speed.x = 0.2f;
-          break;
-        case sf::Keyboard::Right:
-          speed.x = 0.2f;
-          break;
-        default:
-          break;
+      if (event.key.code == sf::Keyboard::Up ||
+          event.key.code == sf::Keyboard::W ||
+          event.key.code == sf::Keyboard::Space) {
+        can_jump = true;
       }
       break;
     default:
       break;
   }
-
-  obj.move(speed);
 }
+
+void Entity::updateMovement(float /*dt*/) {
+  bool leftHeld = sf::Keyboard::isKeyPressed(sf::Keyboard::Left) ||
+                  sf::Keyboard::isKeyPressed(sf::Keyboard::A);
+  bool rightHeld = sf::Keyboard::isKeyPressed(sf::Keyboard::Right) ||
+                   sf::Keyboard::isKeyPressed(sf::Keyboard::D);
+  if (leftHeld && !rightHeld) {
+    speed.x = -160.0f;
+  } else if (rightHeld && !leftHeld) {
+    speed.x = 360.0f;
+  } else {
+    speed.x = 220.0f;
+  }
+
+  bool jumpHeld = sf::Keyboard::isKeyPressed(sf::Keyboard::Up) ||
+                  sf::Keyboard::isKeyPressed(sf::Keyboard::W) ||
+                  sf::Keyboard::isKeyPressed(sf::Keyboard::Space);
+  if (!jumpHeld) {
+    can_jump = true;
+  }
+}
+
+void Entity::movement(sf::Event event) { handleEvent(event); }
 
 void Entity::setSpeed(sf::Vector2f speed_) { speed = speed_; }
 sf::Vector2f Entity::getSpeed() { return speed; }

@@ -1,14 +1,25 @@
 // Include the Platform.hpp header file from a relative path
 #include "../include/Platform.hpp"
 
+sf::Texture& Platform::getSharedTexture() {
+  static sf::Texture texture;
+  static bool loaded = false;
+  if (!loaded) {
+    loaded = true;
+    if (!texture.loadFromFile("./resources/platform.png")) {
+      std::cerr << "Error loading ./resources/platform.png" << std::endl;
+    }
+  }
+  return texture;
+}
+
 // Constructor for the Platform class, taking position (x, y) and size as
 // parameters
 Platform::Platform(float x_cord, float y_cord, sf::Vector2f size)
     : Obstacle(x_cord, y_cord, size) {
   // Initialize the Platform as not deadly and load a texture
   isDeadly = false;
-  localTexture.loadFromFile("./resources/platform.png");
-  obj.setTexture(localTexture);
+  obj.setTexture(getSharedTexture());
 }
 
 // Default constructor for the Platform class, using default values for position

@@ -14,9 +14,11 @@ Physics::Physics(float gravity) : gravity(gravity) {
 }
 
 // Method to apply gravity to an entity
-void Physics::addGravity(Entity& obj) {
-  // Set the vertical speed of the entity to simulate gravity
-  obj.setSpeed(sf::Vector2f(obj.getSpeed().x, gravity));
-  // Uncommenting the following line would print the entity's vertical speed
-  // std::cout << " " << obj.getSpeed().y;
+void Physics::addGravity(Entity& obj, float dt) {
+  sf::Vector2f vel = obj.getSpeed();
+  vel.y += gravity * dt;
+  if (vel.y > 900.0f) {
+    vel.y = 900.0f;
+  }
+  obj.setSpeed(vel);
 }

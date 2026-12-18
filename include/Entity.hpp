@@ -20,6 +20,8 @@ class Entity : public Object {
 
   // Handle movement based on an SFML event
   void movement(sf::Event event);
+  void handleEvent(const sf::Event& event);
+  void updateMovement(float dt);
 
   // Set the speed vector for entity movement
   void setSpeed(sf::Vector2f speed);
@@ -29,6 +31,9 @@ class Entity : public Object {
 
   // Set whether the entity has landed
   void set_landed(bool landed);
+  bool get_landed() const;
+  bool get_can_jump() const;
+  void reset(float x_cord, float y_cord);
 
   // Get the type of the entity
   std::string get_type();

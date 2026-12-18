@@ -5,7 +5,7 @@
 
 class LavaWall : public Entity {
  private:
-  sf::Texture localTexture; // Texture specific to the LavaWall
+  static sf::Texture& getSharedTexture();
 
  public:
   // Constructor for lavaWall with position, size, and speed
@@ -18,7 +18,7 @@ class LavaWall : public Entity {
   sf::Vector2f getSpeed();
 
   // Perform wall movement
-  void wallMovement();
+  void wallMovement(float dt = 1.0f / 60.0f);
 
   // Destructor
   ~LavaWall();
