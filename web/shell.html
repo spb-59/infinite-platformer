@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>Yippie Run! (WebAssembly)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #121010;
+      color: #e8e0d5;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #status {
+      position: absolute;
+      top: 16px;
+      max-width: 90vw;
+      padding: 8px 16px;
+      border-radius: 6px;
+      background: rgba(24, 20, 20, 0.92);
+      border: 1px solid #3a312c;
+      font-size: 14px;
+      z-index: 10;
+    }
+    #status.error {
+      border-color: #c94a4a;
+      color: #ffb8b8;
+    }
+    #canvas {
+      display: block;
+      width: min(1280px, 100vw, calc((100vh - 44px) * 16 / 9));
+      height: auto;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 1px solid #332a26;
+      border-radius: 6px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+    }
+    .controls {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #a89f96;
+      text-align: center;
+    }
+    kbd {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #241f1d;
+      border: 1px solid #3d3430;
+      color: #f0e8df;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div id="status">Loading game...</div>
+  <canvas id="canvas" width="1280" height="720" tabindex="0"></canvas>
+  <div class="controls">
+    Jump: <kbd>Up</kbd> / <kbd>W</kbd> / <kbd>Space</kbd> &nbsp;&bull;&nbsp;
+    Move: <kbd>Left</kbd> / <kbd>Right</kbd> or <kbd>A</kbd> / <kbd>D</kbd>
+  </div>
+  <script>
+    function showStatus(text, isError) {
+      var el = document.getElementById('status');
+      if (!el) return;
+      if (!text) {
+        el.style.display = 'none';
+        el.classList.remove('error');
+      } else {
+        el.style.display = 'block';
+        el.textContent = text;
+        if (isError) el.classList.add('error');
+      }
+    }
+
+    window.addEventListener('error', function(e) {
+      showStatus('Runtime error: ' + (e.message || 'Unknown error'), true);
+    });
+
+    window.addEventListener('unhandledrejection', function(e) {
+      var msg = (e && e.reason && (e.reason.message || String(e.reason))) || 'Unhandled promise rejection';
+      showStatus('WASM error: ' + msg, true);
+    });
+
+    var Module = {
+      canvas: document.getElementById('canvas'),
+      setStatus: function(text) {
+        showStatus(text, false);
+      },
+      printErr: function(text) {
+        console.error(text);
+        if (typeof text === 'string' && text.toLowerCase().indexOf('error') !== -1) {
+          showStatus(text, true);
+        }
+      },
+      onAbort: function(what) {
+        showStatus('WASM aborted: ' + what, true);
+      },
+      onRuntimeInitialized: function() {
+        showStatus('', false);
+        var canvas = document.getElementById('canvas');
+        if (canvas) canvas.focus();
+      }
+    };
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

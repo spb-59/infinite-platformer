@@ -40,6 +40,9 @@ class Menu {
   // Handle events in the menu
   void handleEvents();
 
+  // Execute one menu frame
+  void step();
+
   // Run the menu
   void run();
 

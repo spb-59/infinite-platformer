@@ -90,9 +90,15 @@ void Menu::handleEvents() {
               isMenu = false;
               return;
             case 2:
+#ifdef __EMSCRIPTEN__
+              isGameOver = false;
+              isMenu = true;
+              menuState = MAIN_MENU;
+#else
               menuState = QUIT;
               isMenu = false;
               menu_window->close();
+#endif
               return;
             default:
               break;
@@ -103,32 +109,37 @@ void Menu::handleEvents() {
   }
 }
 
+void Menu::step() {
+  handleEvents();
+  if (!menu_window->isOpen() || !isMenu) {
+    return;
+  }
+
+  menu_window->clear();
+  menu_window->setView(menu_window->getDefaultView());
+  menu_window->draw(menuBackground);
+
+  for (Button* p : buttons) {
+    if (p->mouseIsOver(*menu_window)) {
+      p->setFillColor(sf::Color::Cyan);
+    } else {
+      p->setFillColor(sf::Color::White);
+    }
+    menu_window->draw(p->getButton());
+  }
+
+  if (isGameOver) {
+    menu_window->draw(diedText);
+    menu_window->draw(scoreText);
+    menu_window->draw(highScoreText);
+  }
+
+  menu_window->display();
+}
+
 void Menu::run() {
   while (menu_window->isOpen() && isMenu) {
-    handleEvents();
-    if (!menu_window->isOpen() || !isMenu) {
-      break;
-    }
-
-    menu_window->clear();
-    menu_window->draw(menuBackground);
-
-    for (Button* p : buttons) {
-      if (p->mouseIsOver(*menu_window)) {
-        p->setFillColor(sf::Color::Cyan);
-      } else {
-        p->setFillColor(sf::Color::White);
-      }
-      menu_window->draw(p->getButton());
-    }
-
-    if (isGameOver) {
-      menu_window->draw(diedText);
-      menu_window->draw(scoreText);
-      menu_window->draw(highScoreText);
-    }
-
-    menu_window->display();
+    step();
   }
 }
 

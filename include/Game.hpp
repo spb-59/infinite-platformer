@@ -6,6 +6,9 @@
 
 class Game {
  private:
+  struct LoopState;
+  static void emscriptenTick(void* arg);
+
   sf::RenderWindow* Window;  // Pointer to the game window
   int x_dimension;  // Width of the game window
   int y_dimension;  // Height of the game window
