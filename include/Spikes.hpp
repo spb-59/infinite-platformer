@@ -8,7 +8,7 @@
 
 class Spikes : public Obstacle {
  private:
-  sf::Texture localTexture;
+  static sf::Texture& getSharedTexture();
 
  public:
   Spikes(float x_cord, float y_cord, sf::Vector2f size);

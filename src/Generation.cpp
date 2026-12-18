@@ -1,7 +1,7 @@
-
 #include "../include/Generation.hpp"
 
 #include <SFML/Graphics.hpp>
+#include <algorithm>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -14,13 +14,36 @@
 #include "../include/RockPlatform.hpp"
 #include "../include/Spikes.hpp"
 
-Generation::Generation() { probabilities = {0.4, 0.3, 0.2, 0.1}; }
+Generation::Generation() : rng(std::random_device{}()) {
+  probabilities = {0.4, 0.3, 0.2, 0.1};
+}
+
+void Generation::reset() {
+  event = 0;
+  event2 = 0;
+  changed = true;
+  add_y = 0.0f;
+  platformCounter = 0;
+  lavaCounter = 0;
+  spikeCounter = 0;
+  rockCounter = 0;
+}
+
+void Generation::clearTerrain(std::vector<Object*>& boxes) {
+  for (Object*& p : boxes) {
+    delete p;
+    p = nullptr;
+  }
+  boxes.clear();
+}
 
 // method to make flat land at beggining
-void Generation::makeTerrain(std::vector<Object*>& boxes, sf::Vector2f center) {
+void Generation::makeTerrain(std::vector<Object*>& boxes,
+                             sf::Vector2f /*center*/) {
   float add_x = 0.0f;
 
   for (Object*& p : boxes) {
+    delete p;
     p = new Platform();
   }
 
@@ -34,40 +57,27 @@ void Generation::makeTerrain(std::vector<Object*>& boxes, sf::Vector2f center) {
 // method to make generation infinite
 void Generation::makeInfinite(std::vector<Object*>& boxes,
                               sf::Vector2f center) {
-  // getting x coordinate of last object
+  if (boxes.empty()) {
+    return;
+  }
 
-  // condtion to limit the number of boxes rendered
-  if (boxes.size() < 20 || boxes.back()->get_x_cord() - 750.0f <= center.x) {
-    int rand1 = 0;
-
-    std::vector<double> prob = {0.9, 0.1};
-    rand1 = generate(prob);
-
-    // random values for y coordinate to generate random platforms
-    if (event == 30 && event2 < 50) {
-      std::cout << "Value changed ";
-      // Seed the random number generator with the current time
-      std::mt19937_64 rng(std::time(0));
-
-      // Define a range for the random number (200 to 400)
-      std::uniform_real_distribution<float> dist(-200.0, 200.0);
-
-      // Generate a random float number within the specified range
-      float randomValue = dist(rng);
-      transition(boxes, randomValue, add_y);
-
-      add_y = randomValue;
-
-    } else if (event2 == 50) {
+  // condition to limit the number of boxes rendered
+  if (boxes.size() < 20 || boxes.back()->get_x_cord() - 900.0f <= center.x) {
+    // random values for y coordinate to generate climbable height shifts
+    if (event >= 12) {
+      std::uniform_real_distribution<float> dist(-85.0f, 100.0f);
+      float newAddY = std::max(-180.0f, std::min(100.0f, add_y + dist(rng)));
+      transition(boxes, newAddY, add_y);
+      add_y = newAddY;
       event = 0;
-      event2 = 0;
     }
 
-    event++;
-    event2++;
-
-    generateTerrain(boxes, rand1, add_y);  // calling method to generate terrain
-                                           // after chosing random y coordinate
+    size_t before = boxes.size();
+    generateTerrain(boxes, 0, add_y);
+    if (boxes.size() > before) {
+      event++;
+      event2++;
+    }
   }
 }
 
@@ -75,10 +85,13 @@ void Generation::makeInfinite(std::vector<Object*>& boxes,
 // complete
 void Generation::transition(std::vector<Object*>& boxes, float randomValue_,
                             float add_y_) {
+  if (boxes.empty()) {
+    return;
+  }
   float x = boxes.back()->get_x_cord();
   float add_x = 50.0f;
 
-  // ading platforms and incrementing by 50.0f as sprite is 50.0f
+  // adding platforms and incrementing by 50.0f as sprite is 50.0f
   boxes.push_back(new Platform(x + add_x * 1, base_y_cord + add_y_,
                                sf::Vector2f(1.0f, 1.0f)));
   boxes.push_back(new Platform(x + add_x * 2, base_y_cord + add_y_,
@@ -98,15 +111,18 @@ void Generation::transition(std::vector<Object*>& boxes, float randomValue_,
                                sf::Vector2f(1.0f, 1.0f)));
 }
 
-void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
+void Generation::generateTerrain(std::vector<Object*>& boxes, int /*rand1*/,
                                  float add_y) {
+  if (boxes.empty()) {
+    return;
+  }
   float add_x = 50.0f;
 
   applyRules(
       boxes);  // method that apply rules and checks if generation is possible
   float x = boxes.back()->get_x_cord();
 
-  int rand = generate(probabilities);  // function returns 0,1,2
+  int rand = generate(probabilities);  // function returns 0,1,2,3
                                        // generate objects accordingly
 
   switch (rand) {
@@ -126,13 +142,14 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
         platformCounter++;
         lavaCounter = 0;
         spikeCounter = 0;
+        rockCounter = 0;
       }
 
       break;
 
     case 1:
 
-      if (lavaCounter <= 1 && !(boxes.back()->get_type() == "SPIKES")) {
+      if (lavaCounter < 1 && !(boxes.back()->get_type() == "SPIKES")) {
         boxes.push_back(new LavaPit(x + add_x, base_y_cord + add_y,
                                     sf::Vector2f(1.0f, 1.0f)));
 
@@ -141,6 +158,7 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
 
         platformCounter = 0;
         spikeCounter = 0;
+        rockCounter = 0;
         lavaCounter++;
       }
 
@@ -148,7 +166,7 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
 
     case 2:
 
-      if (spikeCounter <= 1 && !(boxes.back()->get_type() == "LAVA")) {
+      if (spikeCounter < 1 && !(boxes.back()->get_type() == "LAVA")) {
         boxes.push_back(new Platform(x + add_x, base_y_cord + add_y,
                                      sf::Vector2f(1.0f, 1.0f)));
         boxes.push_back(new Spikes(x + add_x, base_y_cord - 50 + add_y,
@@ -157,6 +175,7 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
         spikeCounter++;
         lavaCounter = 0;
         platformCounter = 0;
+        rockCounter = 0;
       }
 
       break;
@@ -171,7 +190,7 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
                                          sf::Vector2f(1.0f, 1.0f)));
         boxes.push_back(new RockPlatform(x + add_x * 4, base_y_cord + add_y,
                                          sf::Vector2f(1.0f, 1.0f)));
-        boxes.push_back(new Rock(x + add_x * 3, base_y_cord - 500.0f + add_y,
+        boxes.push_back(new Rock(x + add_x * 3, -60.0f,
                                  sf::Vector2f(1.0f, 1.0f)));
         boxes.push_back(new Platform(x + add_x * 5, base_y_cord + add_y,
                                      sf::Vector2f(1.0f, 1.0f)));
@@ -181,6 +200,7 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
         platformCounter = 0;
         spikeCounter = 0;
       }
+      break;
 
     default:
       break;
@@ -189,18 +209,15 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int rand1,
 
 // method to generate random number
 int Generation::generate(std::vector<double> probabilities) {
-  // Create a random number generator
-  std::random_device rd;
-  std::mt19937 gen(rd());
   std::discrete_distribution<int> dist(probabilities.begin(),
                                        probabilities.end());
-  return dist(gen);
+  return dist(rng);
 }
 
 // making optimize to delete the boxes outside view
 void Generation::optimize(std::vector<Object*>& boxes, sf::Vector2f center) {
   for (Object*& p : boxes) {
-    if (p->get_x_cord() < center.x - 750.0f) {
+    if (p != nullptr && p->get_x_cord() < center.x - 850.0f) {
       delete p;
       p = nullptr;
     }
@@ -210,21 +227,25 @@ void Generation::optimize(std::vector<Object*>& boxes, sf::Vector2f center) {
 
 // checks if solving game is possible and then makes possible if not
 void Generation::applyRules(std::vector<Object*>& boxes) {
-  int size = boxes.size() - 1;
+  if (boxes.size() < 4) {
+    return;
+  }
+
+  size_t size = boxes.size() - 1;
 
   if (boxes[size]->get_isDeadly() && boxes[size - 1]->get_isDeadly() &&
-      boxes[size - 2]->get_isDeadly() && boxes[size - 4]->get_isDeadly()) {
+      boxes[size - 2]->get_isDeadly() && boxes[size - 3]->get_isDeadly()) {
     float x = boxes.back()->get_x_cord();
     float add_x = 50.0f;
 
-    boxes.push_back(
-        new Platform(x + add_x, base_y_cord, sf::Vector2f(1.0f, 1.0f)));
-    boxes.push_back(
-        new Platform(x + add_x * 2, base_y_cord, sf::Vector2f(1.0f, 1.0f)));
-    boxes.push_back(
-        new Platform(x + add_x * 3, base_y_cord, sf::Vector2f(1.0f, 1.0f)));
-    boxes.push_back(
-        new Platform(x + add_x * 4, base_y_cord, sf::Vector2f(1.0f, 1.0f)));
+    boxes.push_back(new Platform(x + add_x, base_y_cord + add_y,
+                                 sf::Vector2f(1.0f, 1.0f)));
+    boxes.push_back(new Platform(x + add_x * 2, base_y_cord + add_y,
+                                 sf::Vector2f(1.0f, 1.0f)));
+    boxes.push_back(new Platform(x + add_x * 3, base_y_cord + add_y,
+                                 sf::Vector2f(1.0f, 1.0f)));
+    boxes.push_back(new Platform(x + add_x * 4, base_y_cord + add_y,
+                                 sf::Vector2f(1.0f, 1.0f)));
   }
 }
 

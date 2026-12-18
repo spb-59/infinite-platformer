@@ -7,7 +7,7 @@
 class Button {
  protected:
   sf::Text text;   // Text element for the button
-  sf::Font font;   // Font used for the button's text
+  static sf::Font& getSharedFont();
 
  public:
   // Default constructor

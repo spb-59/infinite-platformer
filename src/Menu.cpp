@@ -5,169 +5,145 @@
 
 #include "../include/Button.hpp"
 
-Menu::Menu(sf::RenderWindow* window) {
+Menu::Menu(sf::RenderWindow* window)
+    : currentScore(0), highestCore(0), menu_window(window) {
   if (!font.loadFromFile("./resources/yoster.ttf")) {
-    std::cout << "Error loading font yoster" << std::endl;
+    std::cerr << "Error loading font yoster" << std::endl;
   }
 
-  menu_window = window;
+  if (!menuTexture.loadFromFile("./resources/mainMenuBackground.png")) {
+    std::cerr << "Error loading menu background" << std::endl;
+  } else {
+    menuBackground.setTexture(menuTexture);
+  }
 
   buttons.push_back(new Button());
   buttons.push_back(new Button());
   buttons.push_back(new Button());
+
+  sf::Vector2f viewCenter = menu_window->getView().getCenter();
 
   // make button for play
   buttons[0]->setName("Play");
   buttons[0]->setFillColor(sf::Color::White);
   buttons[0]->setFont();
   buttons[0]->setSize(30);
-  buttons[0]->setPosition(
-      sf::Vector2f(menu_window->getView().getCenter().x / 4,
-                   menu_window->getView().getCenter().y + 50));
+  buttons[0]->setPosition(sf::Vector2f(viewCenter.x / 4, viewCenter.y + 50));
 
   // make button for options
   buttons[1]->setName("How To Play");
   buttons[1]->setFillColor(sf::Color::White);
   buttons[1]->setFont();
   buttons[1]->setSize(30);
-  buttons[1]->setPosition(
-      sf::Vector2f(menu_window->getView().getCenter().x / 4,
-                   menu_window->getView().getCenter().y + 150));
+  buttons[1]->setPosition(sf::Vector2f(viewCenter.x / 4, viewCenter.y + 150));
 
   // make button to quit
   buttons[2]->setName("Quit");
   buttons[2]->setFillColor(sf::Color::White);
   buttons[2]->setFont();
   buttons[2]->setSize(30);
-  buttons[2]->setPosition(
-      sf::Vector2f(menu_window->getView().getCenter().x / 4,
-                   menu_window->getView().getCenter().y + 250));
+  buttons[2]->setPosition(sf::Vector2f(viewCenter.x / 4, viewCenter.y + 250));
+
+  // Initialize non-interactive Game Over display labels
+  diedText.setFont(font);
+  diedText.setString("You Died!!!");
+  diedText.setCharacterSize(70);
+  diedText.setFillColor(sf::Color::Red);
+  diedText.setPosition(sf::Vector2f(500.0f, 250.0f));
+
+  scoreText.setFont(font);
+  scoreText.setString("Score: 0");
+  scoreText.setCharacterSize(40);
+  scoreText.setFillColor(sf::Color::Red);
+  scoreText.setPosition(sf::Vector2f(500.0f, 350.0f));
+
+  highScoreText.setFont(font);
+  highScoreText.setString("Highest: 0");
+  highScoreText.setCharacterSize(40);
+  highScoreText.setFillColor(sf::Color::Red);
+  highScoreText.setPosition(sf::Vector2f(500.0f, 425.0f));
 
   setMenuState(MAIN_MENU);
 }
 
-void Menu::run() {
-  std::cout << "Menu is running- menu::run function" << std::endl;
-  bool isButtonClicked = false;
-  int selectedButton = -1;
-  bool isHowTo = false;
-  if (isGameOver) {
-    // make button for died
-    buttons.push_back(new Button());
-
-    buttons[3]->setName("You Died!!!");
-    buttons[3]->setFillColor(sf::Color::Red);
-    buttons[3]->setFont();
-    buttons[3]->setSize(70);
-    buttons[3]->setPosition(sf::Vector2f(500, 250));
-
-    // make button for game score
-    buttons.push_back(new Button());
-
-    buttons[4]->setName("Score: " + std::to_string(currentScore));
-    buttons[4]->setFillColor(sf::Color::Red);
-    buttons[4]->setFont();
-    buttons[4]->setSize(40);
-    buttons[4]->setPosition(sf::Vector2f(500, 350));
-
-    // make button for highest score
-    buttons.push_back(new Button());
-
-    buttons[5]->setName("Highest: " + std::to_string(highestCore));
-    buttons[5]->setFillColor(sf::Color::Red);
-    buttons[5]->setFont();
-    buttons[5]->setSize(40);
-    buttons[5]->setPosition(sf::Vector2f(500, 425));
-  }
-
-  while (menu_window->isOpen() && isMenu) {
-    sf::Event event;
-
-    // load menu texture
-    sf::Sprite menuBG;
-    sf::Texture menu_tex;
-    if (!menu_tex.loadFromFile("./resources/mainMenuBackground.png")) {
-      std::cout << "Error loading menu background" << std::endl;
+void Menu::handleEvents() {
+  sf::Event event;
+  while (menu_window->pollEvent(event)) {
+    if (event.type == sf::Event::Closed) {
+      menuState = QUIT;
+      isMenu = false;
+      menu_window->close();
+      return;
     }
 
-    menuBG.setTexture(menu_tex);
-    menu_window->draw(menuBG);
-
-    while (menu_window->pollEvent(event)) {
-      if (event.type == sf::Event::Closed) {
-        menu_window->close();
-      }
-    }
-
-    // counter to get button index in the loop
-    int buttonIndexCounter = 0;
-
-    if (buttons.size() > 6) buttons.resize(6);
-
-    for (Button*& p : buttons) {
-      menu_window->draw(p->getButton());
-
-      // change option colour if mouse hovers over it
-      if (p->mouseIsOver(*menu_window)) {
-        if (buttonIndexCounter == 3) {
-          p->setFillColor(sf::Color::Red);
-        } else {
-          p->setFillColor(sf::Color::Cyan);
-        }
-
-        if (sf::Mouse::isButtonPressed(sf::Mouse::Left)) {
-          if (!isButtonClicked) {
-            selectedButton = buttonIndexCounter;
-            isButtonClicked = true;
+    if (event.type == sf::Event::MouseButtonPressed &&
+        event.mouseButton.button == sf::Mouse::Left) {
+      for (size_t i = 0; i < buttons.size(); ++i) {
+        if (buttons[i]->mouseIsOver(*menu_window)) {
+          switch (i) {
+            case 0:
+              menuState = PLAY;
+              isMenu = false;
+              return;
+            case 1:
+              menuState = HOW_TO_PLAY;
+              isMenu = false;
+              return;
+            case 2:
+              menuState = QUIT;
+              isMenu = false;
+              menu_window->close();
+              return;
+            default:
+              break;
           }
         }
-
-      } else {
-        if (buttonIndexCounter == 3) {
-          p->setFillColor(sf::Color::Red);
-        } else {
-          p->setFillColor(sf::Color::White);
-        }
       }
-      buttonIndexCounter++;
+    }
+  }
+}
+
+void Menu::run() {
+  while (menu_window->isOpen() && isMenu) {
+    handleEvents();
+    if (!menu_window->isOpen() || !isMenu) {
+      break;
+    }
+
+    menu_window->clear();
+    menu_window->draw(menuBackground);
+
+    for (Button* p : buttons) {
+      if (p->mouseIsOver(*menu_window)) {
+        p->setFillColor(sf::Color::Cyan);
+      } else {
+        p->setFillColor(sf::Color::White);
+      }
+      menu_window->draw(p->getButton());
+    }
+
+    if (isGameOver) {
+      menu_window->draw(diedText);
+      menu_window->draw(scoreText);
+      menu_window->draw(highScoreText);
     }
 
     menu_window->display();
-
-    if (isButtonClicked) {
-      // set menu state based on which option selected
-      switch (selectedButton) {
-        case 0:
-          menuState = PLAY;
-          std::cout << "PLAY has been chosen" << std::endl;
-          isMenu = false;
-          break;
-        case 1:
-          menuState = HOW_TO_PLAY;
-          std::cout << "HOW TO PLAY has been chosen " << std::endl;
-          isMenu = false;
-          break;
-        case 2:
-          // close menu window if menu state is quit
-          menuState = QUIT;
-          std::cout << "QUIT has been chosen" << std::endl;
-          menu_window->close();
-          break;
-      }
-    }
-
-    if (isHowTo) {
-      if (sf::Keyboard::isKeyPressed(sf::Keyboard::BackSpace)) {
-        menu_window->display();
-      }
-    }
   }
 }
 
 void Menu::setIsGameOver() {
   isGameOver = true;
   isMenu = true;
+  menuState = MAIN_MENU;
 }
+
+void Menu::openMenu() {
+  isMenu = true;
+  menuState = MAIN_MENU;
+}
+
+bool Menu::isRunning() const { return isMenu; }
 
 void Menu::setMenuState(MenuState newState) { menuState = newState; }
 
@@ -182,5 +158,12 @@ Menu::~Menu() {
 }
 
 // handling scores
-void Menu::setCurrentScore(int score) { currentScore = score; };
-void Menu::setHighestScore(int score) { highestCore = score; };
+void Menu::setCurrentScore(int score) {
+  currentScore = score;
+  scoreText.setString("Score: " + std::to_string(currentScore));
+}
+
+void Menu::setHighestScore(int score) {
+  highestCore = score;
+  highScoreText.setString("Highest: " + std::to_string(highestCore));
+}

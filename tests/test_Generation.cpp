@@ -1,9 +1,15 @@
 // test_generation.cpp
 
+#if __has_include(<catch2/catch_test_macros.hpp>)
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+using Catch::Approx;
+#else
 #define CATCH_CONFIG_MAIN
+#include <catch2/catch.hpp>
+#endif
 
 #include <SFML/Graphics.hpp>
-#include <catch2/catch.hpp>
 #include <vector>
 
 #include "../include/Colision.hpp"
@@ -13,9 +19,8 @@
 
 class TestObject : public Platform {
  public:
-  TestObject(float x, float y, float width, float height) : Platform() {
-    obj.setScale(sf::Vector2f(width, height));
-  }
+  TestObject(float x, float y, float width, float height)
+      : Platform(x, y, sf::Vector2f(width, height)) {}
 };
 
 TEST_CASE("Generation Methods", "[Generation]") {

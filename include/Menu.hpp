@@ -3,6 +3,7 @@
 
 #include <SFML/Graphics.hpp>
 #include <iostream>
+#include <vector>
 #include "../include/Button.hpp"
 #include "../include/Gamestate.hpp"
 
@@ -11,15 +12,20 @@ enum MenuState { PLAY = 0, HOW_TO_PLAY = 1, QUIT = 2, MAIN_MENU = 3 };
 
 class Menu {
  protected:
- // initialise elements and variables 
-  int currentScore;               
-  int highestCore;              
-  std::vector<Button*> buttons;  
-  MenuState menuState;          
-  sf::RenderWindow* menu_window; 
-  sf::Font font;                
-  bool isMenu = true;       
-  bool isGameOver = false;       
+  // initialise elements and variables
+  int currentScore;
+  int highestCore;
+  std::vector<Button*> buttons;
+  MenuState menuState;
+  sf::RenderWindow* menu_window;
+  sf::Font font;
+  sf::Texture menuTexture;
+  sf::Sprite menuBackground;
+  sf::Text diedText;
+  sf::Text scoreText;
+  sf::Text highScoreText;
+  bool isMenu = true;
+  bool isGameOver = false;
 
  public:
   // Constructor for the Menu class, takes a pointer to the menu window
@@ -39,6 +45,11 @@ class Menu {
 
   // Set the game over flag
   void setIsGameOver();
+
+  // Return to the main menu
+  void openMenu();
+
+  bool isRunning() const;
 
   // Get the current menu state
   MenuState getMenuState();

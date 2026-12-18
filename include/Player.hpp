@@ -13,7 +13,7 @@ class Player : public Entity {
    bool detectOffStage(sf::Vector2f center);
 
  private:
-  sf::Texture LocalTexture;
+  static sf::Texture& getSharedTexture();
 };
 
 

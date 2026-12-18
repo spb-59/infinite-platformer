@@ -10,6 +10,7 @@ class Animation {
   float totalTime;
 
   float switchTime;
+  bool forward;
 
  public:
   sf::IntRect uvRect;

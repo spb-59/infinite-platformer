@@ -9,7 +9,7 @@
 
 class Platform : public Obstacle {
  private:
-  sf::Texture localTexture;
+  static sf::Texture& getSharedTexture();
 
  public:
   Platform();
