@@ -80,6 +80,39 @@ TEST_CASE("Player class tests", "[Player]") {
     ob.set_position(viewCenter.x - 800.0f, 300.0f);
     REQUIRE(ob.detectOffStage(viewCenter) == true);
   }
+
+  SECTION("Running and jumping leg animation") {
+    ob.reset(100.0f, 300.0f);
+    ob.resetAnimation();
+    ob.set_landed(true);
+    ob.setSpeed(sf::Vector2f(220.0f, 0.0f));
+
+    REQUIRE(ob.getTextureRect().width == 50);
+    REQUIRE(ob.getTextureRect().height == 50);
+    REQUIRE(ob.getTextureRect().left == 0);
+    REQUIRE(ob.getTextureRect().top == 50);
+
+    // Advance past switchTime while running right -> col 1, row 1
+    ob.updateAnimation(0.15f);
+    REQUIRE(ob.getTextureRect().left == 50);
+    REQUIRE(ob.getTextureRect().top == 50);
+
+    // Advance again -> cycles back to col 0, row 1
+    ob.updateAnimation(0.15f);
+    REQUIRE(ob.getTextureRect().left == 0);
+    REQUIRE(ob.getTextureRect().top == 50);
+
+    // Moving left flips to row 0
+    ob.setSpeed(sf::Vector2f(-160.0f, 0.0f));
+    ob.updateAnimation(0.15f);
+    REQUIRE(ob.getTextureRect().top == 0);
+
+    // Airborne holds striding frame (col 1)
+    ob.set_landed(false);
+    ob.updateAnimation(0.01f);
+    REQUIRE(ob.getTextureRect().left == 50);
+    REQUIRE(ob.getTextureRect().top == 0);
+  }
 }
 
 // TESTING FOR CLASS  PLATFORM //

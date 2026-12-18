@@ -115,6 +115,7 @@ struct Game::LoopState {
     blocks.assign(30, nullptr);
     Gen.makeTerrain(blocks, sf::Vector2f(0.0f, 0.0f));
     pl1.reset(200.0f, 380.0f);
+    pl1.resetAnimation();
     w1.set_position(-960.0f, 0.0f);
     col.set_not_deadly_collision();
     view.setCenter(originalCenter);
@@ -203,6 +204,7 @@ struct Game::LoopState {
       pl1.updateMovement(simDt);
       phy.addGravity(pl1, simDt);
       col.resolve_movement(blocks, pl1, simDt);
+      pl1.updateAnimation(simDt);
       w1.wallMovement(simDt);
 
       // Update dynamic objects (e.g., falling rocks) outside render().
