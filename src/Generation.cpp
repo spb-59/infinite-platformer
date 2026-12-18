@@ -63,10 +63,30 @@ void Generation::makeInfinite(std::vector<Object*>& boxes,
 
   // condition to limit the number of boxes rendered
   if (boxes.size() < 20 || boxes.back()->get_x_cord() - 900.0f <= center.x) {
-    // random values for y coordinate to generate climbable height shifts
-    if (event >= 12) {
-      std::uniform_real_distribution<float> dist(-85.0f, 100.0f);
-      float newAddY = std::max(-180.0f, std::min(100.0f, add_y + dist(rng)));
+    // Generate frequent, pronounced, yet climbable vertical height shifts.
+    if (event >= 6) {
+      bool canGoUp = (add_y > -240.0f);
+      bool canGoDown = (add_y < 100.0f);
+      bool goUp = true;
+      if (canGoUp && canGoDown) {
+        std::bernoulli_distribution coin(0.5);
+        goUp = coin(rng);
+      } else {
+        goUp = canGoUp;
+      }
+
+      float delta = 0.0f;
+      if (goUp) {
+        // Max jump apex is ~128px; 70..115px up is bold yet always jumpable.
+        std::uniform_real_distribution<float> upDist(-115.0f, -70.0f);
+        delta = upDist(rng);
+      } else {
+        // Larger drops are always safe to land from.
+        std::uniform_real_distribution<float> downDist(90.0f, 200.0f);
+        delta = downDist(rng);
+      }
+
+      float newAddY = std::max(-280.0f, std::min(140.0f, add_y + delta));
       transition(boxes, newAddY, add_y);
       add_y = newAddY;
       event = 0;
@@ -149,7 +169,7 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int /*rand1*/,
 
     case 1:
 
-      if (lavaCounter < 1 && !(boxes.back()->get_type() == "SPIKES")) {
+      if (lavaCounter <= 1 && !(boxes.back()->get_type() == "SPIKES")) {
         boxes.push_back(new LavaPit(x + add_x, base_y_cord + add_y,
                                     sf::Vector2f(1.0f, 1.0f)));
 
@@ -166,7 +186,7 @@ void Generation::generateTerrain(std::vector<Object*>& boxes, int /*rand1*/,
 
     case 2:
 
-      if (spikeCounter < 1 && !(boxes.back()->get_type() == "LAVA")) {
+      if (spikeCounter <= 1 && !(boxes.back()->get_type() == "LAVA")) {
         boxes.push_back(new Platform(x + add_x, base_y_cord + add_y,
                                      sf::Vector2f(1.0f, 1.0f)));
         boxes.push_back(new Spikes(x + add_x, base_y_cord - 50 + add_y,

@@ -194,21 +194,27 @@ struct Game::LoopState {
     }
 
     if (game) {
-      pl1.updateMovement(dt);
-      phy.addGravity(pl1, dt);
-      col.resolve_movement(blocks, pl1, dt);
-      w1.wallMovement(dt);
+      auto now = std::chrono::high_resolution_clock::now();
+      std::chrono::duration<double> runElapsed = now - startTime;
+      int liveScore = static_cast<int>(runElapsed.count() * 10.0);
+      float pace = std::min(1.75f, 1.0f + static_cast<float>(liveScore) * 0.0025f);
+      float simDt = std::min(dt * pace, 0.06f);
+
+      pl1.updateMovement(simDt);
+      phy.addGravity(pl1, simDt);
+      col.resolve_movement(blocks, pl1, simDt);
+      w1.wallMovement(simDt);
 
       // Update dynamic objects (e.g., falling rocks) outside render().
       for (Object*& p : blocks) {
         if (p != nullptr) {
-          p->update(dt, pl1.get_x_cord());
+          p->update(simDt, pl1.get_x_cord());
         }
       }
 
       // Smoothly advance and follow the player with the camera.
       sf::Vector2f cameraPosition = view.getCenter();
-      cameraPosition.x = std::max(cameraPosition.x + 160.0f * dt,
+      cameraPosition.x = std::max(cameraPosition.x + 160.0f * simDt,
                                   pl1.get_x_cord() + 180.0f);
       view.setCenter(cameraPosition);
 
@@ -246,11 +252,11 @@ struct Game::LoopState {
       pl1.render(Window);
       w1.render(Window);
 
-      // Render live score HUD in screen coordinates.
-      auto now = std::chrono::high_resolution_clock::now();
-      std::chrono::duration<double> runElapsed = now - startTime;
-      int liveScore = static_cast<int>(runElapsed.count() * 10.0);
-      scoreHud.setString("Score: " + std::to_string(liveScore));
+      // Render live score and pace HUD in screen coordinates.
+      int paceTenths = static_cast<int>(pace * 10.0f + 0.5f);
+      scoreHud.setString("Score: " + std::to_string(liveScore) + "  (" +
+                         std::to_string(paceTenths / 10) + "." +
+                         std::to_string(paceTenths % 10) + "x)");
       Window->setView(Window->getDefaultView());
       Window->draw(scoreHud);
       Window->setView(view);
