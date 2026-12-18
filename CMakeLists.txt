@@ -61,6 +61,7 @@ if(EMSCRIPTEN)
 		mainMenuBackground.png
 		platform.png
 		player_right.png
+		playersheet.png
 		spikes.png
 		stone.png
 		yoster.ttf
