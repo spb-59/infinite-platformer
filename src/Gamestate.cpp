@@ -7,6 +7,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 // Constructor for the Gamestate class.
 Gamestate::Gamestate()
     : currentState(MENU), currentScore(0), highestScore(0), startTime(0) {}
@@ -25,6 +29,23 @@ void Gamestate::calculateScore(double time) {
   // Update the score based on points earned per second.
   currentScore = static_cast<int>(pointsPerSecond * time);
 
+#ifdef __EMSCRIPTEN__
+  int savedHigh = EM_ASM_INT({
+    try {
+      var val = window.localStorage.getItem('yippie_run_high_score');
+      var parsed = val ? parseInt(val, 10) : 0;
+      return isNaN(parsed) ? 0 : parsed;
+    } catch (e) {
+      return 0;
+    }
+  });
+  highestScore = (currentScore > savedHigh) ? currentScore : savedHigh;
+  EM_ASM({
+    try {
+      window.localStorage.setItem('yippie_run_high_score', String($0));
+    } catch (e) {}
+  }, highestScore);
+#else
   // Append the score to a text file.
   std::ofstream outputFile(
       "score.txt", std::ios::app);  // Use ios::app to append to the file.
@@ -59,6 +80,7 @@ void Gamestate::calculateScore(double time) {
   } else {
     std::cerr << "Unable to open the file for reading." << std::endl;
   }
+#endif
 }
 
 // Get the highest score.

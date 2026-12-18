@@ -7,6 +7,10 @@
 #include <iostream>
 #include <vector>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #include "../include/Animation.hpp"
 #include "../include/Button.hpp"
 #include "../include/Colision.hpp"
@@ -34,65 +38,78 @@ int Game::get_y_dimension() const { return y_dimension; }
 
 std::string Game::get_title() const { return title; }
 
-// Run the game loop.
-void Game::run() {
-  // Create instances of various game components.
+struct Game::LoopState {
+  sf::RenderWindow* Window;
   Generation Gen;
-  Physics phy(1500.0f);
+  Physics phy;
   Collision col;
   Gamestate score;
-  auto startTime = std::chrono::high_resolution_clock::now();
-  bool inMenu = true;
-  bool game = false;
+  std::chrono::high_resolution_clock::time_point startTime;
+  bool inMenu;
+  bool game;
 
-  // Create game objects and perform initial setup.
-  LavaWall w1(-960.0f, 0.0f, sf::Vector2f(20.0f, 20.0f),
-              sf::Vector2f(180.0f, 0.0f));
-  Player pl1(200.0f, 380.0f, sf::Vector2f(0.8f, 0.8f));
-  sf::View view(sf::FloatRect(0, 0, Window->getSize().x, Window->getSize().y));
-  sf::Vector2f originalCenter = view.getCenter();
+  LavaWall w1;
+  Player pl1;
+  sf::View view;
+  sf::Vector2f originalCenter;
   std::vector<Object*> blocks;
-  Menu menu(Window);
+  Menu menu;
 
-  // Preload static screen and HUD assets once.
   sf::Texture howToPlayTex;
-  if (!howToPlayTex.loadFromFile("./resources/howToBackground.png")) {
-    std::cerr << "Error loading HOWTO texture" << std::endl;
-  }
-  sf::Sprite howToPlay(howToPlayTex);
-  howToPlay.setPosition(sf::Vector2f(0.0f, 0.0f));
-
+  sf::Sprite howToPlay;
   sf::Texture bgTex;
-  if (!bgTex.loadFromFile("./resources/background.png")) {
-    std::cerr << "Error loading gameplay background texture" << std::endl;
-  } else {
-    bgTex.setRepeated(true);
-  }
-  sf::Sprite bgSprite(bgTex);
-  bgSprite.setColor(sf::Color(150, 150, 150));
-
+  sf::Sprite bgSprite;
   sf::Font hudFont;
-  if (!hudFont.loadFromFile("./resources/yoster.ttf")) {
-    std::cerr << "Error loading HUD font yoster" << std::endl;
-  }
   sf::Text scoreHud;
-  scoreHud.setFont(hudFont);
-  scoreHud.setCharacterSize(24);
-  scoreHud.setFillColor(sf::Color::White);
-  scoreHud.setOutlineColor(sf::Color::Black);
-  scoreHud.setOutlineThickness(2.0f);
-  scoreHud.setPosition(sf::Vector2f(20.0f, 16.0f));
-
   Button backButton;
-  backButton.setName("Back");
-  backButton.setFont();
-  backButton.setSize(26);
-  backButton.setFillColor(sf::Color::White);
-  backButton.setPosition(sf::Vector2f(30.0f, 20.0f));
-
   sf::Clock frameClock;
 
-  auto startNewRun = [&]() {
+  explicit LoopState(sf::RenderWindow* window)
+      : Window(window),
+        phy(1500.0f),
+        startTime(std::chrono::high_resolution_clock::now()),
+        inMenu(true),
+        game(false),
+        w1(-960.0f, 0.0f, sf::Vector2f(20.0f, 20.0f),
+           sf::Vector2f(180.0f, 0.0f)),
+        pl1(200.0f, 380.0f, sf::Vector2f(0.8f, 0.8f)),
+        view(sf::FloatRect(0, 0, Window->getSize().x, Window->getSize().y)),
+        originalCenter(view.getCenter()),
+        menu(Window) {
+    if (!howToPlayTex.loadFromFile("./resources/howToBackground.png")) {
+      std::cerr << "Error loading HOWTO texture" << std::endl;
+    }
+    howToPlay.setTexture(howToPlayTex);
+    howToPlay.setPosition(sf::Vector2f(0.0f, 0.0f));
+
+    if (!bgTex.loadFromFile("./resources/background.png")) {
+      std::cerr << "Error loading gameplay background texture" << std::endl;
+    } else {
+      bgTex.setRepeated(true);
+    }
+    bgSprite.setTexture(bgTex);
+    bgSprite.setColor(sf::Color(150, 150, 150));
+
+    if (!hudFont.loadFromFile("./resources/yoster.ttf")) {
+      std::cerr << "Error loading HUD font yoster" << std::endl;
+    }
+    scoreHud.setFont(hudFont);
+    scoreHud.setCharacterSize(24);
+    scoreHud.setFillColor(sf::Color::White);
+    scoreHud.setOutlineColor(sf::Color::Black);
+    scoreHud.setOutlineThickness(2.0f);
+    scoreHud.setPosition(sf::Vector2f(20.0f, 16.0f));
+
+    backButton.setName("Back");
+    backButton.setFont();
+    backButton.setSize(26);
+    backButton.setFillColor(sf::Color::White);
+    backButton.setPosition(sf::Vector2f(30.0f, 20.0f));
+  }
+
+  ~LoopState() { Gen.clearTerrain(blocks); }
+
+  void startNewRun() {
     Gen.clearTerrain(blocks);
     Gen.reset();
     blocks.assign(30, nullptr);
@@ -104,49 +121,56 @@ void Game::run() {
     Window->setView(view);
     startTime = std::chrono::high_resolution_clock::now();
     frameClock.restart();
-  };
+  }
 
-  while (Window->isOpen()) {
+  void step() {
+    if (!Window->isOpen()) {
+      return;
+    }
+
     float dt = std::min(frameClock.restart().asSeconds(), 0.05f);
 
-    sf::Event event;
-    while (Window->pollEvent(event)) {
-      if (event.type == sf::Event::Closed) {
-        Window->close();
-      } else if (game) {
-        pl1.handleEvent(event);
-      } else if (inMenu && menu.getMenuState() == MenuState::HOW_TO_PLAY) {
-        if (event.type == sf::Event::KeyPressed) {
-          if (event.key.code == sf::Keyboard::BackSpace) {
-            menu.setMenuState(PLAY);
-          } else if (event.key.code == sf::Keyboard::Escape) {
-            menu.setMenuState(QUIT);
-            Window->close();
-          } else if (event.key.code == sf::Keyboard::M) {
-            menu.openMenu();
-          }
-        } else if (event.type == sf::Event::MouseButtonPressed &&
-                   event.mouseButton.button == sf::Mouse::Left) {
-          if (backButton.mouseIsOver(*Window)) {
-            menu.openMenu();
+    if (inMenu && menu.isRunning()) {
+      menu.step();
+      if (!Window->isOpen() || menu.isRunning()) {
+        return;
+      }
+    } else {
+      sf::Event event;
+      while (Window->pollEvent(event)) {
+        if (event.type == sf::Event::Closed) {
+          Window->close();
+        } else if (game) {
+          pl1.handleEvent(event);
+        } else if (inMenu && menu.getMenuState() == MenuState::HOW_TO_PLAY) {
+          if (event.type == sf::Event::KeyPressed) {
+            if (event.key.code == sf::Keyboard::BackSpace) {
+              menu.setMenuState(PLAY);
+            } else if (event.key.code == sf::Keyboard::Escape) {
+#ifdef __EMSCRIPTEN__
+              menu.openMenu();
+#else
+              menu.setMenuState(QUIT);
+              Window->close();
+#endif
+            } else if (event.key.code == sf::Keyboard::M) {
+              menu.openMenu();
+            }
+          } else if (event.type == sf::Event::MouseButtonPressed &&
+                     event.mouseButton.button == sf::Mouse::Left) {
+            if (backButton.mouseIsOver(*Window)) {
+              menu.openMenu();
+            }
           }
         }
       }
     }
 
     if (!Window->isOpen()) {
-      break;
+      return;
     }
 
     if (inMenu) {
-      if (menu.isRunning()) {
-        menu.run();
-      }
-
-      if (!Window->isOpen()) {
-        break;
-      }
-
       if (menu.getMenuState() == MenuState::PLAY) {
         inMenu = false;
         game = true;
@@ -163,7 +187,9 @@ void Game::run() {
         Window->draw(backButton.getButton());
         Window->display();
       } else if (menu.getMenuState() == MenuState::QUIT) {
+#ifndef __EMSCRIPTEN__
         Window->close();
+#endif
       }
     }
 
@@ -250,8 +276,23 @@ void Game::run() {
       }
     }
   }
+};
 
-  Gen.clearTerrain(blocks);
+void Game::emscriptenTick(void* arg) {
+  static_cast<LoopState*>(arg)->step();
+}
+
+// Run the game loop.
+void Game::run() {
+#ifdef __EMSCRIPTEN__
+  LoopState* state = new LoopState(Window);
+  emscripten_set_main_loop_arg(emscriptenTick, state, 0, true);
+#else
+  LoopState state(Window);
+  while (Window->isOpen()) {
+    state.step();
+  }
+#endif
 }
 
 // Destructor for the Game class.
